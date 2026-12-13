@@ -13,6 +13,7 @@ dist/
 /验收输出.txt
 /验收汇总.txt
 /LanDrop-Portable/
+/LanDrop-1.2.0/
 LanDrop-*-Windows-x64-Setup.exe
 LanDrop-*-Windows-x64-Portable.zip
 release-*.log

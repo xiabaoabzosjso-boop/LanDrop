@@ -193,7 +193,10 @@ class TestLifecycle(unittest.TestCase):
             self.assertEqual(self.service.stop(), self.service.stop())
             self.assertFalse(old.is_alive())
             with socket.socket() as check:
+                if os.name != "nt":
+                    check.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 check.bind((HOST, state.port))
+                check.listen(1)
 
     def test_token_rotation_revokes_fixed_token_clients_and_upload(self):
         with socket.socket() as probe:

@@ -443,13 +443,13 @@ class TestRound5Features(unittest.TestCase):
                     "Content-Length": str(len(req_body)),
                 },
             )
-            resp = conn.getresponse()
-            self.assertEqual(resp.status, 200)
-            self.assertEqual(len(resp.read(512)), 512)
+            with conn.getresponse() as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(len(resp.read(512)), 512)
         finally:
             conn.close()
 
-        time.sleep(0.15)
+        self.assertTrue(resp.isclosed())
         st_ok, _, _ = self._http_request(
             "GET",
             "/api/info",
@@ -457,7 +457,12 @@ class TestRound5Features(unittest.TestCase):
         )
         self.assertEqual(st_ok, 200)
 
-        after_tmp_zips = {p.name for p in temp_dir.glob("landrop-bundle-*.zip")}
+        deadline = time.monotonic() + 3
+        while True:
+            after_tmp_zips = {p.name for p in temp_dir.glob("landrop-bundle-*.zip")}
+            if not (after_tmp_zips - existing_tmp_zips) or time.monotonic() >= deadline:
+                break
+            time.sleep(0.01)
         self.assertEqual(
             after_tmp_zips - existing_tmp_zips,
             set(),

@@ -96,7 +96,10 @@ class TestServiceController(unittest.TestCase):
         self.assertFalse(stopped.running)
         self.assertEqual((stopped.lan_url, stopped.local_url), ("", ""))
         with socket.socket() as probe:
+            if os.name != "nt":
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             probe.bind((HOST, second.port))
+            probe.listen(1)
 
     def test_port_fallback_explicit_conflict_and_retry(self):
         with socket.socket() as busy:
