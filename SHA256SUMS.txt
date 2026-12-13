@@ -1,0 +1,2 @@
+9c5acc9dc345700807182df2337fb6cb07ca09d1d5c80f294994050031073217  LanDrop-1.2.0-Windows-x64-Setup.exe
+e965650315448ccdf17cc608d87c1712493f948a7f3b08df8e97dac0b567e7ab  LanDrop-1.2.0-Windows-x64-Portable.zip

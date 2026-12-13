@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "landrop"
+version = "1.2.0"
+description = "Zero-dependency LAN file and clipboard sharing server with offline QR code."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+landrop = "landrop.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["landrop*"]
+
+[tool.setuptools.package-data]
+landrop = ["static/*", "assets/landrop.ico"]

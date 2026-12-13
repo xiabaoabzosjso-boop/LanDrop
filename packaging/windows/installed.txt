@@ -1,0 +1,8 @@
+LanDrop Windows x64 安装版
+
+从开始菜单、桌面快捷方式或安装目录的 LanDrop.exe 启动。
+请仅在可信局域网中使用。手机扫码，电脑点击“打开传输页面”。HTTP 传输没有端到端加密，请勿公开连接地址和二维码。
+默认共享目录为 %USERPROFILE%\LanDrop Shared。需要长期更改时请在“设置 → 存储”中选择专用目录并保存。
+设置默认保存在 %LOCALAPPDATA%\LanDrop\settings.json。关闭窗口通常仍会共享。停止服务可断开连接，退出软件可彻底关闭。
+等待文件传输完成并从托盘退出后再升级或卸载。在 Windows 已安装应用中卸载，保留共享文件和用户配置。
+版本见“设置 → 通用 → 关于 LanDrop”。项目许可见安装目录 LICENSE。组件许可见 _internal\licenses 和 _internal\_tk_data\license.terms。

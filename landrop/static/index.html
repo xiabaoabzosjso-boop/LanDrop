@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>LanDrop — 局域网文件与剪贴板互传</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <h1 class="brand-title">LanDrop</h1>
+        <p class="brand-subtitle">局域网免装 App 文件与剪贴板双向互传</p>
+      </div>
+      <div class="header-actions">
+        <span id="connection-badge" class="status-badge status-disconnected">未连接</span>
+        <span id="read-only-badge" class="status-badge status-warning hidden" aria-live="polite">只读模式</span>
+        <span id="sync-badge" class="status-badge hidden" aria-live="polite">实时同步</span>
+        <button id="theme-toggle-btn" type="button" class="btn btn-ghost btn-sm" aria-label="切换主题">深色模式</button>
+        <button id="change-token-btn" type="button" class="btn btn-ghost btn-sm hidden">更换口令</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section id="auth-section" class="card auth-card hidden" aria-labelledby="auth-heading">
+        <h2 id="auth-heading" class="card-title">输入访问口令</h2>
+        <p id="auth-message" class="muted-text">请输入服务端终端显示的访问口令以连接 LanDrop。</p>
+        <form id="auth-form" class="auth-form">
+          <div class="token-input-row">
+            <input
+              id="token-input"
+              class="text-input"
+              type="password"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="粘贴或输入访问口令"
+              required
+            >
+            <button id="toggle-token-btn" type="button" class="btn btn-ghost">显示</button>
+          </div>
+          <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-block">验证并连接</button>
+        </form>
+      </section>
+
+      <div id="workspace-section" class="workspace-grid hidden">
+        <section id="qr-card" class="card qr-card" aria-labelledby="qr-heading">
+          <div class="card-header qr-card-header">
+            <div class="qr-title-group">
+              <h2 id="qr-heading" class="card-title">扫码连接</h2>
+              <span class="muted-text">手机浏览器或微信扫码即可免装 App 互传</span>
+            </div>
+            <button
+              id="qr-toggle-btn"
+              type="button"
+              class="btn btn-ghost btn-sm"
+              aria-expanded="true"
+              aria-controls="qr-body"
+            >收起二维码</button>
+          </div>
+          <div id="qr-body" class="qr-body">
+            <div class="qr-image-frame">
+              <img id="qr-image" class="qr-image" alt="LanDrop 局域网访问二维码" width="208" height="208">
+            </div>
+            <div class="qr-details">
+              <p id="qr-error" class="muted-text hidden" role="status">二维码加载失败，链接可能过长。请复制下方链接连接，或缩短口令后重启服务。</p>
+              <div class="qr-ip-row">
+                <span class="muted-text">广播网卡 IP：</span>
+                <span id="qr-ip-badge" class="status-badge qr-ip-badge"></span>
+                <select id="qr-ip-select" class="select-input select-input-sm hidden" aria-label="切换局域网网卡 IP"></select>
+              </div>
+              <p class="muted-text">局域网访问链接（已含当前口令）：</p>
+              <code id="qr-access-url" class="qr-url-box"></code>
+              <div class="qr-actions">
+                <button id="copy-url-btn" type="button" class="btn btn-primary btn-sm">一键复制链接</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="workspace-column files-column">
+          <section id="upload-card" class="card upload-card" aria-labelledby="upload-heading">
+            <div class="card-header">
+              <h2 id="upload-heading" class="card-title">发送文件 / 原图</h2>
+              <span class="muted-text">2 并发队列 · 64 KiB 流式传输</span>
+            </div>
+
+            <div
+              id="drop-zone"
+              class="drop-zone"
+              role="button"
+              tabindex="0"
+              aria-label="选择或拖拽文件到此上传"
+            >
+              <input id="file-input" type="file" multiple class="hidden">
+              <p class="drop-zone-title">拖拽文件到这里，或点击选择多个文件</p>
+              <p class="drop-zone-hint">支持任意格式大文件、原图，以及桌面端 Ctrl+V 粘贴截图</p>
+              <button id="select-files-btn" type="button" class="btn btn-primary">选择文件</button>
+            </div>
+
+            <div id="upload-queue-section" class="upload-queue-section hidden">
+              <div class="upload-queue-header">
+                <span class="muted-text">传输队列</span>
+                <button id="clear-completed-btn" type="button" class="btn btn-ghost btn-sm">清除已完成</button>
+              </div>
+              <div id="upload-queue" class="upload-queue" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <section class="card files-card" aria-labelledby="files-heading">
+            <div class="card-header">
+              <div class="history-title-group">
+                <h2 id="files-heading" class="card-title">共享文件</h2>
+                <span id="file-count" class="count-pill">0</span>
+              </div>
+              <div class="card-header-actions">
+                <div class="view-toggle-group" role="group" aria-label="文件视图切换">
+                  <button
+                    id="view-list-btn"
+                    type="button"
+                    class="btn btn-ghost btn-sm view-toggle-btn is-active"
+                    aria-pressed="true"
+                  >列表</button>
+                  <button
+                    id="view-grid-btn"
+                    type="button"
+                    class="btn btn-ghost btn-sm view-toggle-btn"
+                    aria-pressed="false"
+                  >网格</button>
+                </div>
+                <button id="refresh-files-btn" type="button" class="btn btn-ghost btn-sm">刷新</button>
+              </div>
+            </div>
+            <p id="storage-stats" class="storage-stats muted-text" aria-live="polite">0 个文件 · 共 0 B · 剩余空间 —</p>
+            <div id="file-toolbar" class="file-toolbar">
+              <div class="file-search-row">
+                <input
+                  id="file-search-input"
+                  class="text-input text-input-sm"
+                  type="search"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="搜索共享文件名…"
+                  aria-label="搜索共享文件名"
+                >
+                <select id="file-sort-select" class="select-input select-input-sm" aria-label="文件排序方式">
+                  <option value="newest">最新优先</option>
+                  <option value="name">名称 A–Z</option>
+                  <option value="size">大小从大到小</option>
+                </select>
+              </div>
+              <div class="file-bulk-row">
+                <label class="checkbox-label" for="select-all-files">
+                  <input id="select-all-files" class="checkbox-input" type="checkbox">
+                  <span>全选</span>
+                </label>
+                <button id="invert-selection-btn" type="button" class="btn btn-ghost btn-sm">反选</button>
+                <span id="selected-count-label" class="muted-text">已选 0 项</span>
+                <div class="file-bulk-actions">
+                  <button id="batch-delete-btn" type="button" class="btn btn-danger btn-sm" disabled>批量删除</button>
+                  <button id="download-zip-btn" type="button" class="btn btn-primary btn-sm" disabled>打包下载 (ZIP)</button>
+                </div>
+              </div>
+            </div>
+            <p id="files-empty-state" class="empty-state">暂无共享文件，选择、拖拽文件或 Ctrl+V 粘贴截图即可上传。</p>
+            <div id="file-list" class="file-list" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <div class="workspace-column clipboard-column">
+          <section id="composer-card" class="card composer-card" aria-labelledby="composer-heading">
+            <div class="card-header">
+              <h2 id="composer-heading" class="card-title">发送文本 / Markdown</h2>
+              <span id="byte-counter" class="muted-text">0 B / 1.00 MiB</span>
+            </div>
+            <textarea
+              id="clipboard-input"
+              class="textarea-input"
+              rows="5"
+              placeholder="输入或粘贴文本、代码片段、Markdown 内容或链接…（桌面端按 Ctrl+Enter 发送，粘贴图片将自动作为文件上传）"
+            ></textarea>
+            <div class="composer-actions">
+              <button id="clear-input-btn" type="button" class="btn btn-ghost">清空</button>
+              <button id="send-btn" type="button" class="btn btn-primary">发送到剪贴板</button>
+            </div>
+          </section>
+
+          <section class="card history-card" aria-labelledby="history-heading">
+            <div class="card-header">
+              <div class="history-title-group">
+                <h2 id="history-heading" class="card-title">剪贴板历史</h2>
+                <span id="history-count" class="count-pill">0</span>
+              </div>
+              <div class="card-header-actions">
+                <button id="clear-clipboard-btn" type="button" class="btn btn-danger btn-sm" disabled>清空全部</button>
+                <button id="refresh-btn" type="button" class="btn btn-ghost btn-sm">刷新</button>
+              </div>
+            </div>
+            <p id="empty-state" class="empty-state">暂无记录，在上方输入内容并点击发送即可同步到局域网设备。</p>
+            <div id="clipboard-list" class="clipboard-list" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div
+    id="preview-modal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="preview-modal-title"
+  >
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 id="preview-modal-title" class="modal-title"></h3>
+          <span id="preview-modal-meta" class="muted-text"></span>
+        </div>
+        <div class="modal-header-actions">
+          <button id="preview-copy-btn" type="button" class="btn btn-ghost btn-sm hidden">一键复制全文</button>
+          <a id="preview-download-link" class="btn btn-primary btn-sm" rel="noopener">下载</a>
+          <button id="preview-close-btn" type="button" class="btn btn-ghost btn-sm" aria-label="关闭预览">关闭</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <p id="preview-notice" class="preview-notice hidden"></p>
+        <p id="preview-loading" class="preview-state hidden">正在加载预览…</p>
+        <p id="preview-error" class="preview-state preview-error hidden"></p>
+        <div id="preview-image-wrap" class="preview-image-wrap hidden">
+          <img id="preview-image" class="preview-image" alt="">
+        </div>
+        <pre id="preview-text" class="preview-text hidden"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="rename-modal"
+    class="modal-backdrop hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="rename-modal-title"
+  >
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h3 id="rename-modal-title" class="modal-title">重命名文件</h3>
+          <span id="rename-modal-meta" class="muted-text"></span>
+        </div>
+        <button id="rename-close-btn" type="button" class="btn btn-ghost btn-sm" aria-label="关闭重命名弹窗">关闭</button>
+      </div>
+      <form id="rename-form" class="modal-body rename-form">
+        <label class="muted-text" for="rename-input">新文件名：</label>
+        <input
+          id="rename-input"
+          class="text-input"
+          type="text"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          required
+        >
+        <p id="rename-error" class="preview-state preview-error rename-error hidden"></p>
+        <div class="composer-actions">
+          <button id="rename-cancel-btn" type="button" class="btn btn-ghost">取消</button>
+          <button id="rename-submit-btn" type="submit" class="btn btn-primary">确认重命名</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
